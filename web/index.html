@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PaturiSmurfs · League Tool</title>
+<link rel="icon" href="/app.ico">
+<style>
+/* Tema "Brasa" do PaturiDeck */
+:root{color-scheme:dark;--fundo:#0d0d10;--barra:#15151a;--cartao:#1b1b22;--hover:#26262f;--borda:#262630;
+  --marca:#ff5b07;--clara:#ff9601;--marca-fundo:#3e1e0e;--texto:#e4e4ee;--suave:#8a8a9e;
+  --ok:#2ecc71;--aviso:#f1c40f;--ruim:#e74c3c;--azul:#38bdf8;--raio:7px}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--fundo);color:var(--texto);font:14px "Segoe UI",sans-serif;display:flex;flex-direction:column;
+  overflow:hidden;user-select:none}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--cartao);border:1px solid var(--borda);border-radius:var(--raio);padding:8px 14px;cursor:pointer}
+button:hover:not(:disabled){background:var(--hover)}
+button:disabled{opacity:.45;cursor:default}
+button.primario{background:var(--marca);border-color:var(--marca);color:#fff;font-weight:600}
+button.primario:hover:not(:disabled){background:var(--clara)}
+input,select{background:var(--fundo);border:1px solid var(--borda);border-radius:var(--raio);padding:8px 11px;outline:none}
+input:focus,select:focus,button:focus-visible,.campeao:focus-visible{border-color:var(--marca);outline:1px solid var(--marca)}
+header{display:flex;align-items:center;gap:14px;height:56px;padding:0 14px;background:var(--barra);border-bottom:1px solid var(--borda)}
+.logo{height:36px}
+nav{display:flex;gap:4px;margin-left:6px}
+nav button{background:none;border-color:transparent;color:var(--suave)}
+nav button.ativo{background:var(--marca-fundo);border-color:var(--marca);color:#fff}
+.direita{margin-left:auto;display:flex;align-items:center;gap:14px}
+.saldo{display:flex;align-items:center;gap:6px;font-weight:600;white-space:nowrap}
+.gema{width:9px;height:9px;transform:rotate(45deg);background:var(--azul)}
+.gema.rp{background:var(--clara)}
+.perfil{display:flex;align-items:center;gap:9px;line-height:1.15;white-space:nowrap}
+.perfil img{width:36px;height:36px;border-radius:50%;border:2px solid var(--marca);background:var(--cartao)}
+.perfil small{color:var(--suave);display:block}
+.corpo{flex:1;display:flex;min-height:0}
+main{flex:1;min-width:0;overflow:auto;padding:18px}
+aside{width:280px;background:var(--barra);border-left:1px solid var(--borda);display:flex;flex-direction:column}
+aside h2{font-size:12px;color:var(--suave);text-transform:uppercase;letter-spacing:.08em;padding:12px 14px 8px}
+#diario{overflow:auto;padding:0 14px 12px;font-size:12.5px;user-select:text}
+#diario div{padding:4px 0;border-bottom:1px solid var(--borda);overflow-wrap:anywhere}
+#diario i{font-style:normal;font-weight:700;margin-right:6px}
+#diario small{color:var(--suave);display:block;padding-left:17px}
+#diario .titulo{color:var(--clara);font-weight:600;margin-top:8px}
+.ok i{color:var(--ok)}.falha i{color:var(--ruim)}.aviso i{color:var(--aviso)}.nada{color:var(--suave)}
+footer{display:flex;align-items:center;gap:22px;height:34px;padding:0 14px;background:var(--barra);
+  border-top:1px solid var(--borda);font-size:12.5px;color:var(--suave);white-space:nowrap;overflow:hidden}
+.led{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ruim);margin-right:7px}
+.led.on{background:var(--ok)}
+.progresso{display:inline-block;width:110px;height:6px;border-radius:3px;background:var(--hover);margin:0 8px;overflow:hidden;vertical-align:1px}
+.progresso b{display:block;height:100%;background:linear-gradient(90deg,var(--marca),var(--clara))}
+.cartoes{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.cartao{background:var(--cartao);border:1px solid var(--borda);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.cartao h3{font-size:16px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+button.ajuda{flex:none;width:22px;height:22px;padding:0;border-radius:50%;color:var(--suave);font:700 13px "Segoe UI"}
+button.ajuda:hover{color:var(--clara);border-color:var(--marca)}
+.cartao p{color:var(--suave);flex:1;line-height:1.45}
+.cartao .linha{display:flex;gap:8px}.cartao .linha input{flex:1;min-width:0}
+.ferramentas{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.ferramentas input[type=search]{width:200px}
+.ferramentas .espaco{flex:1}
+.abas{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.abas button{padding:5px 12px;border-radius:999px;color:var(--suave)}
+.abas button.ativo{background:var(--marca-fundo);border-color:var(--marca);color:#fff}
+.abas b{font-weight:600;color:var(--clara);margin-left:5px}
+.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:10px}
+.campeao{position:relative;background:var(--cartao);border:1px solid var(--borda);border-radius:10px;padding:8px 6px;
+  display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;content-visibility:auto;contain-intrinsic-size:auto 128px}
+.campeao:hover{background:var(--hover)}
+.campeao img{width:68px;height:68px;border-radius:8px;background:var(--fundo)}
+.campeao span{font-size:12.5px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.campeao small{font-size:11.5px;color:var(--azul)}
+.campeao.tem small{color:var(--suave)}
+.campeao.favorito{border-color:var(--marca);background:var(--marca-fundo)}
+.campeao .estrela{position:absolute;top:3px;right:6px;font-style:normal;color:var(--suave);font-size:16px;text-shadow:0 0 4px #000}
+.campeao.favorito .estrela{color:var(--clara)}
+.vazio{color:var(--suave);padding:30px 0;text-align:center}
+dialog{margin:auto;width:min(620px,92vw);max-height:84vh;background:var(--barra);color:var(--texto);
+  border:1px solid var(--borda);border-radius:12px;padding:0}
+dialog[open]{display:flex;flex-direction:column}
+dialog::backdrop{background:#000a}
+dialog h3{padding:16px 18px 6px}
+#dCorpo{overflow:auto;padding:6px 18px;line-height:1.5}
+#dBotoes{display:flex;justify-content:flex-end;gap:8px;padding:14px 18px}
+.caminhos{font:11.5px Consolas,monospace;color:var(--suave);user-select:text;overflow-wrap:anywhere}
+.alerta{color:var(--aviso)}
+#aviso{position:fixed;bottom:48px;left:50%;transform:translateX(-50%);background:var(--cartao);border:1px solid var(--marca);
+  border-radius:var(--raio);padding:10px 16px;z-index:9;display:none;max-width:80vw}
+body.aram{box-shadow:inset 0 0 0 2px var(--ruim)}
+@media (max-width:980px){aside{width:210px}.perfil span,.saldo.rpbox{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <img class="logo" src="/logo.png" alt="PaturiSmurfs">
+  <nav id="nav"></nav>
+  <div class="direita">
+    <div class="saldo" title="Essencia Azul"><i class="gema"></i><span id="ea">—</span></div>
+    <div class="saldo rpbox" title="RP"><i class="gema rp"></i><span id="rp">—</span></div>
+    <div class="perfil"><img id="avatar" alt=""><span><b id="nome">Sem conexão</b><small id="nivel">abra o League</small></span></div>
+  </div>
+</header>
+<div class="corpo">
+  <main id="pagina"></main>
+  <aside><h2>Atividade</h2><div id="diario"></div></aside>
+</div>
+<footer id="rodape"></footer>
+<dialog id="dialogo"><h3 id="dTitulo"></h3><div id="dCorpo"></div><div id="dBotoes"></div></dialog>
+<div id="aviso"></div>
+
+<script>
+const token = location.hash.slice(1) || sessionStorage.t;
+sessionStorage.t = token;
+history.replaceState(null, "", "/");
+
+const $ = id => document.getElementById(id);
+const numero = n => Number(n).toLocaleString("pt-BR");
+const icone = (tipo, id) => `/icone/${tipo}/${id}?t=${token}`;
+
+// cria elementos sempre com textContent: nomes vindos do jogo nunca viram HTML
+function el(tag, props = {}, ...filhos) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) k in e ? e[k] = v : e.setAttribute(k, v);
+  e.append(...filhos.filter(f => f !== null && f !== false));
+  return e;
+}
+
+async function api(rota, corpo) {
+  const r = await fetch("/api/" + rota, {
+    method: corpo ? "POST" : "GET", headers: {"X-Token": token},
+    body: corpo ? JSON.stringify(corpo) : undefined,
+  });
+  const dados = await r.json();
+  if (!r.ok) throw new Error(dados.erro || "Falhou");
+  return dados;
+}
+
+let relogioAviso;
+function avisar(texto) {
+  $("aviso").textContent = texto;
+  $("aviso").style.display = "block";
+  clearTimeout(relogioAviso);
+  relogioAviso = setTimeout(() => $("aviso").style.display = "none", 5000);
+}
+
+// envolve um clique: erro vira aviso na tela
+const tentar = f => async (...a) => { try { await f(...a); } catch (e) { avisar(e.message); } await atualizar(); };
+
+function dialogo(titulo, corpo, confirmar, aoConfirmar) {
+  $("dTitulo").textContent = titulo;
+  $("dCorpo").replaceChildren(...corpo);
+  const botoes = [el("button", {textContent: confirmar ? "Cancelar" : "Fechar", onclick: () => $("dialogo").close()})];
+  if (confirmar) botoes.push(el("button", {className: "primario", textContent: confirmar,
+    onclick: tentar(async () => { $("dialogo").close(); await aoConfirmar(); })}));
+  $("dBotoes").replaceChildren(...botoes);
+  if (!$("dialogo").open) $("dialogo").showModal();
+}
+
+/* ---------------- paginas ---------------- */
+let pagina = "inicio", estado = null, dados = null, aba = "todos", busca = "", soFaltam = false, aramLiberado = false;
+
+const PAGINAS = {inicio: "Início", campeoes: "Campeões", conta: "Conta", manutencao: "Manutenção", aram: "ARAM"};
+
+function irPara(p) {
+  pagina = p;
+  $("nav").replaceChildren(...Object.entries(PAGINAS)
+    .filter(([k]) => k !== "aram" || aramLiberado)
+    .map(([k, v]) => el("button", {textContent: v, className: k === pagina ? "ativo" : "", onclick: () => irPara(k)})));
+  $("pagina").replaceChildren();
+  ({inicio, campeoes, conta, manutencao, aram})[p]();
+}
+
+/* texto do "?" de cada rotina */
+const AJUDA = {
+  "Juntar essência": [
+    "Resgata recompensas de passes e eventos, abre baús e cápsulas, forja chaves com os fragmentos de chave e desencanta os fragmentos de campeão.",
+    "Desencantar não tem volta, inclusive os fragmentos de campeões que a conta ainda não tem."],
+  "Comprar campeões": [
+    "Por função: compra primeiro os da função escolhida e usa o que sobrar nos demais. Favoritos: compra só os que você marcou. Nos dois casos, do mais barato ao mais caro.",
+    "Antes de gastar, aparece o plano para você confirmar. Se o servidor limitar as compras, o app espera e continua sozinho. Fechar o programa interrompe a compra."],
+  "Não perturbe": [
+    "Enquanto estiver ligado, recusa as solicitações de amizade que chegarem, inclusive as que já estiverem pendentes.",
+    "Só funciona com o programa aberto."],
+  "Reiniciar sem deslogar": [
+    "Fecha e abre de novo só a interface do cliente. A conta continua logada e o League não é encerrado.",
+    "Use quando o cliente travar, ficar com a tela preta ou parar de responder. A volta costuma levar alguns segundos."],
+  "Mudar nick": [
+    "A Riot só permite trocar o Riot ID uma vez a cada 90 dias (3 meses). O limite é da própria Riot e não há como contornar: se a conta já trocou nesse período, o pedido é recusado.",
+    "A vantagem daqui é não precisar entrar no site da Riot e fazer login: você digita o nome e a tag é sorteada automaticamente (se estiver em uso, o app tenta outra).",
+    "Confira o nome antes: depois de trocar, só daqui a 90 dias."],
+  "Limpar lista de amigos": [
+    "Remove todos os amigos que estão na lista no momento em que você confirma. Quem for adicionado depois fica.",
+    "Não tem volta. Roda em segundo plano, no ritmo que o servidor aceitar."],
+  "Limpar logs e cache": [
+    "Apaga arquivos de log, cache e temporários. Precisa fechar o League antes, e você vê a lista completa antes de confirmar.",
+    "Extended mexe só em pastas da Riot e do VALORANT, mas pode pedir login de novo. Aggressive também apaga temporários de todo o Windows e o cache do Chrome/Edge."],
+};
+
+const ajuda = titulo => el("button", {className: "ajuda", textContent: "?", title: "Como funciona", "aria-label": "Ajuda: " + titulo,
+  onclick: () => dialogo(titulo, AJUDA[titulo].map(t => el("p", {textContent: t, style: "margin-bottom:10px"})))});
+
+const cabecalho = titulo => el("h3", {}, titulo, ajuda(titulo));
+
+const cartao = (titulo, texto, ...controles) =>
+  el("div", {className: "cartao"}, cabecalho(titulo), el("p", {textContent: texto}), ...controles);
+
+function inicio() {
+  $("pagina").append(el("div", {className: "cartoes"},
+    cartao("Juntar essência", "Resgata passes, abre baús, forja chaves e desencanta todos os fragmentos de campeão, inclusive dos que você não tem.",
+      el("button", {className: "primario", textContent: "Juntar essência", onclick: () => dialogo("Juntar essência",
+        [el("p", {textContent: "Todos os fragmentos de campeão serão desencantados. Isso não tem volta."})],
+        "Juntar", () => api("essencia", {}))})),
+    cartao("Comprar campeões", "Escolha por função ou só os seus favoritos. A compra roda em segundo plano.",
+      el("button", {className: "primario", textContent: "Abrir campeões", onclick: () => irPara("campeoes")})),
+    cartao("Não perturbe", "Recusa sozinho as solicitações de amizade que chegarem enquanto estiver ligado.",
+      el("button", {id: "btnNp", textContent: "…", onclick: tentar(() => api("np", {ligado: !estado.np.rodando}))})),
+    cartao("Reiniciar sem deslogar", "Reinicia só a interface do cliente para destravar, sem fechar a conta.",
+      el("button", {textContent: "Reiniciar interface", onclick: tentar(() => api("ux", {}))}))));
+  pintar();
+}
+
+async function campeoes() {
+  if (!dados) {
+    $("pagina").replaceChildren(el("p", {className: "vazio", textContent: "Carregando campeões…"}));
+    try { dados = await api("campeoes"); }
+    catch (e) { $("pagina").replaceChildren(el("p", {className: "vazio", textContent: e.message})); return; }
+    if (pagina !== "campeoes") return;
+  }
+  const campo = el("input", {type: "search", placeholder: "Buscar campeão", value: busca,
+    oninput: () => { busca = campo.value; grade(); }});
+  const marcador = el("input", {type: "checkbox", checked: soFaltam, onchange: () => { soFaltam = marcador.checked; grade(); }});
+  $("pagina").replaceChildren(
+    el("div", {className: "ferramentas"}, campo, el("label", {}, marcador, " só os que faltam"), el("span", {className: "espaco"}), ajuda("Comprar campeões"),
+      el("button", {textContent: "Comprar por função", onclick: tentar(escolherFuncao)}),
+      el("button", {className: "primario", textContent: "★ Comprar favoritos", onclick: tentar(() => confirmarCompra("favoritos"))})),
+    el("div", {className: "abas", id: "abas"}),
+    el("div", {className: "grade", id: "grade"}));
+  grade();
+}
+
+const daAba = (c, chave) => chave === "todos" || (chave === "favoritos" ? c.favorito : c.funcoes.includes(chave));
+
+function grade() {
+  const categorias = [["todos", "Todos"], ...Object.entries(dados.funcoes), ["favoritos", "★ Favoritos"]];
+  $("abas").replaceChildren(...categorias.map(([chave, rotulo]) => {
+    const marcados = dados.campeoes.filter(c => c.favorito && daAba(c, chave)).length;
+    return el("button", {className: chave === aba ? "ativo" : "", onclick: () => { aba = chave; grade(); }},
+      rotulo, marcados ? el("b", {textContent: marcados}) : null);
+  }));
+  const texto = busca.trim().toLowerCase();
+  const lista = dados.campeoes.filter(c => daAba(c, aba) && (!soFaltam || !c.possui) && c.nome.toLowerCase().includes(texto));
+  $("grade").replaceChildren(...lista.map(tile));
+  if (!lista.length) $("grade").replaceChildren(el("p", {className: "vazio", style: "grid-column:1/-1",
+    textContent: aba === "favoritos" && !texto ? "Nenhum favorito ainda. Clique num campeão para marcar." : "Nada encontrado."}));
+}
+
+function tile(c) {
+  const preco = c.possui ? "você tem" : c.preco === null ? "fora da loja" : numero(c.preco) + " EA";
+  return el("button", {className: `campeao${c.favorito ? " favorito" : ""}${c.possui ? " tem" : ""}`,
+      "aria-pressed": c.favorito, onclick: tentar(async () => {
+        await api("favorito", {id: c.id, marcado: !c.favorito});
+        c.favorito = !c.favorito;
+        grade();
+      })},
+    el("i", {className: "estrela", textContent: c.favorito ? "★" : "☆"}),
+    el("img", {src: icone("campeao", c.id), loading: "lazy", alt: ""}),
+    el("span", {textContent: c.nome}), el("small", {textContent: preco}));
+}
+
+function escolherFuncao() {
+  const lista = el("select", {}, el("option", {value: "", textContent: "Sem preferência"}),
+    ...Object.entries(dados.funcoes).map(([v, t]) => el("option", {value: v, textContent: t})));
+  lista.value = dados.funcao;
+  dialogo("Comprar por função", [el("p", {textContent: "Qual função comprar primeiro? O que sobrar do saldo vai nos demais, do mais barato ao mais caro."}), lista],
+    "Ver plano", async () => { dados.funcao = lista.value; await confirmarCompra("funcao", lista.value); });
+}
+
+async function confirmarCompra(modo, funcao = "") {
+  const p = await api("plano", {modo, funcao});
+  const resumo = p.itens.length
+    ? `${p.itens.length} campeão(ões) por ${numero(p.gasto)} EA. Saldo depois: ${numero(p.saldo - p.gasto)} EA.`
+    : p.fora ? `Saldo de ${numero(p.saldo)} EA; o mais barato custa ${numero(p.maisBarato)} EA.` : "Você já possui todos.";
+  dialogo(modo === "favoritos" ? "Comprar favoritos" : "Comprar campeões", [
+    el("p", {textContent: resumo}),
+    p.itens.length && p.fora ? el("p", {className: "nada", textContent: `${p.fora} ficam de fora por falta de saldo.`}) : null,
+    el("div", {className: "grade"}, ...p.itens.map(i => el("div", {className: "campeao"},
+      el("img", {src: icone("campeao", i.id), loading: "lazy", alt: ""}),
+      el("span", {textContent: i.nome}), el("small", {textContent: numero(i.preco) + " EA"})))),
+  ].filter(Boolean), p.itens.length ? "Comprar" : null, async () => {
+    await api("comprar", {modo, funcao, ids: p.itens.map(i => i.id)});
+  });
+}
+
+function conta() {
+  const nick = el("input", {maxLength: 16, placeholder: "Novo nick"});
+  const mudar = tentar(async () => { await api("nick", {nick: nick.value}); });
+  nick.onkeydown = e => { if (e.key === "Enter") mudar(); };
+  $("pagina").append(el("div", {className: "cartoes"},
+    cartao("Mudar nick", "A tag é gerada automaticamente. O resultado aparece em Atividade.",
+      el("div", {className: "linha"}, nick, el("button", {className: "primario", textContent: "Mudar", onclick: mudar}))),
+    cartao("Limpar lista de amigos", "Remove todos os amigos que estão na lista agora, em segundo plano. Quem você adicionar depois fica.",
+      el("button", {textContent: "Limpar amigos", onclick: tentar(async () => {
+        const {total} = await api("amigos_contar", {});
+        if (!total) return avisar("A lista de amigos já está vazia.");
+        dialogo("Limpar amigos", [el("p", {className: "alerta", textContent: `${total} amigo(s) serão removidos. Isso não tem volta.`})],
+          "Remover todos", () => api("amigos_limpar", {}));
+      })}))));
+}
+
+function manutencao() {
+  const perfil = el("select", {},
+    el("option", {value: "extended", textContent: "Extended (recomendado)"}),
+    el("option", {value: "aggressive", textContent: "Aggressive"}));
+  const explica = el("p");
+  const textos = {
+    extended: "Logs, caches, crashes e cookies do League, Riot Client e VALORANT, além do machine.cfg da Riot. Pode ser preciso fazer login de novo.",
+    aggressive: "Tudo do Extended, mais as pastas Riot Games inteiras do AppData, configurações do VALORANT, TODO o %TEMP% e o C:\\Windows\\Temp, cache do Chrome/Edge e a limpeza de disco do Windows.",
+  };
+  perfil.onchange = () => { explica.textContent = textos[perfil.value]; explica.className = perfil.value === "aggressive" ? "alerta" : ""; };
+  perfil.onchange();
+
+  async function analisar() {
+    const modo = perfil.value;
+    avisar("Analisando…");
+    const r = await api("logs_listar", {modo});
+    dialogo("Limpar logs e cache", [
+      el("p", {textContent: r.itens.length ? `${r.itens.length} item(ns), cerca de ${r.total}.` : "Nada para limpar."}),
+      el("div", {className: "caminhos"}, ...r.itens.map(([t, c]) => el("div", {textContent: `${t}  ${c}`}))),
+    ], r.itens.length ? "Apagar" : null, () => api("logs_limpar", {modo}));
+  }
+  const botao = el("button", {textContent: "Analisar", onclick: tentar(async () => {
+    const {processos} = await api("logs_processos", {});
+    if (!processos.length) return analisar();
+    dialogo("Fechar o jogo?", [el("p", {textContent: "Para limpar é preciso fechar: " + processos.join(", ")})],
+      "Fechar e analisar", analisar);
+  })});
+  $("pagina").append(el("div", {className: "cartoes"},
+    el("div", {className: "cartao"}, cabecalho("Limpar logs e cache"), perfil, explica, botao),
+    cartao("Reiniciar sem deslogar", "Reinicia só a interface do cliente.",
+      el("button", {textContent: "Reiniciar interface", onclick: tentar(() => api("ux", {}))}))));
+}
+
+function aram() {
+  $("pagina").append(
+    el("div", {className: "ferramentas"},
+      el("button", {className: "primario", textContent: "Iniciar roleta", onclick: tentar(() => api("aram_iniciar", {}))}),
+      el("button", {textContent: "Parar", onclick: tentar(() => api("aram_parar", {}))}),
+      el("span", {id: "aramTexto", className: "nada"})),
+    el("div", {className: "grade", id: "bancada"}));
+  if (!dados) api("campeoes").then(d => { dados = d; pintar(); }).catch(() => {});
+  poolDesenhada = "";
+  pintar();
+}
+
+let poolDesenhada = "";
+function pintarAram() {
+  const a = estado.aram, caixa = $("bancada");
+  if (!caixa) return;
+  $("aramTexto").textContent = !a ? "Roleta parada." : !a.rodando ? "A seleção acabou."
+    : a.naSelecao ? "Clique num campeão para travar." : "Aguardando a seleção de campeão…";
+  const chave = JSON.stringify([a && a.pool, !!dados]);
+  if (chave === poolDesenhada) return;
+  poolDesenhada = chave;
+  caixa.replaceChildren(...(a ? a.pool : []).map(id => el("button", {className: "campeao",
+      onclick: tentar(() => api("aram_travar", {id}))},
+    el("img", {src: icone("campeao", id), alt: ""}),
+    el("span", {textContent: dados?.campeoes.find(c => c.id === id)?.nome || String(id)}))));
+}
+
+/* ---------------- estado ao vivo ---------------- */
+let ultimo = 0, lendo = false;
+const SIMBOLOS = {ok: "✓", falha: "✕", aviso: "!", nada: "·", destaque: "★"};
+
+function tarefa(nome, t, texto) {
+  const partes = [el("span", {textContent: nome + " "})];
+  if (t.total) partes.push(el("span", {className: "progresso"}, el("b", {style: `width:${100 * t.feito / t.total}%`})));
+  partes.push(texto);
+  return el("span", {}, ...partes);
+}
+
+function pintar() {
+  if (!estado) return;
+  const c = estado.conta;
+  $("ea").textContent = c ? numero(c.essencia) : "—";
+  $("rp").textContent = c ? numero(c.rp) : "—";
+  $("nome").textContent = c ? `${c.nome}#${c.tag}` : "Sem conexão";
+  $("nivel").textContent = c ? `nível ${c.nivel}` : "abra o League";
+  const avatar = c ? icone("perfil", c.icone) : "/logo.png";
+  if ($("avatar").getAttribute("src") !== avatar) $("avatar").setAttribute("src", avatar);
+
+  const rodape = [el("span", {}, el("i", {className: "led" + (c ? " on" : "")}), c ? "Conectado" : "Client fechado")];
+  if (estado.ocupado) rodape.push(el("span", {textContent: estado.ocupado + "…"}));
+  const {compra, amigos, np} = estado;
+  const pausa = t => t.pausa ? ` · limite do servidor, volta em ${t.pausa}s` : "";
+  if (compra.ativa) rodape.push(tarefa("Compra", compra,
+    `${compra.feito}/${compra.total} · ${numero(compra.gasto)} EA` + (compra.erro ? ` · parou: ${compra.erro}` : pausa(compra))));
+  if (amigos.ativa) rodape.push(tarefa("Amigos", {feito: amigos.feito, total: amigos.feito + (amigos.restantes || 0)},
+    `${amigos.feito} removidos` + (amigos.erro ? ` · parou: ${amigos.erro}` : pausa(amigos))));
+  if (np.rodando || np.feito || np.erro) rodape.push(el("span", {textContent:
+    `Não perturbe ${np.rodando ? "ligado" : "desligado"} · ${np.feito} recusadas` + (np.erro ? ` · ${np.erro}` : "")}));
+  $("rodape").replaceChildren(...rodape);
+
+  const botao = $("btnNp");
+  if (botao) { botao.textContent = np.rodando ? "● Ligado — desligar" : "Ligar"; botao.className = np.rodando ? "primario" : ""; }
+  if (pagina === "aram") pintarAram();
+}
+
+async function atualizar() {
+  if (lendo) return;
+  lendo = true;
+  try {
+    const antes = estado;
+    estado = await api("estado?desde=" + ultimo);
+    for (const [n, tipo, msg, extra] of estado.diario) {
+      ultimo = n;
+      $("diario").append(el("div", {className: tipo}, tipo === "titulo" ? null : el("i", {textContent: SIMBOLOS[tipo] || "·"}),
+        msg, extra ? el("small", {textContent: extra}) : null));
+      $("diario").scrollTop = $("diario").scrollHeight;
+    }
+    // conta trocou, ou uma compra terminou: a lista de campeoes precisa ser relida
+    const trocou = antes && antes.conta?.nome !== estado.conta?.nome;
+    const terminou = antes?.compra.rodando && !estado.compra.rodando;
+    if (trocou || terminou) { dados = null; if (pagina === "campeoes") irPara(pagina); }
+    pintar();
+  } catch (e) {
+    $("rodape").replaceChildren(el("span", {textContent: "O programa foi encerrado. Pode fechar esta janela."}));
+  } finally { lendo = false; }
+}
+
+addEventListener("beforeunload", e => { if (estado?.compra.rodando || estado?.amigos.rodando) e.preventDefault(); });
+
+// comando escondido: digitar a palavra fora de um campo de texto
+let digitado = "";
+addEventListener("keydown", e => {
+  if (e.target.matches("input,select") || e.key.length !== 1) return;
+  digitado = (digitado + e.key.toLowerCase()).slice(-11);
+  if (digitado === "hydrascript" && !aramLiberado) {
+    aramLiberado = true;
+    document.body.classList.add("aram");
+    irPara("aram");
+  }
+});
+
+irPara("inicio");
+atualizar();
+setInterval(atualizar, 1200);
+</script>
+</body>
+</html>
