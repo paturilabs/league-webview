@@ -38,10 +38,8 @@ Para só testar sem compilar: `python main.py`.
 ## "Tem infostealer?"
 
 O código está todo aqui. O programa conversa apenas com o cliente do League no seu
-próprio PC e não envia dados para fora. O `.exe` das Releases é compilado pelo
-próprio GitHub a partir deste código, e dá para conferir com o
-[GitHub CLI](https://cli.github.com/):
+próprio PC e não envia dados para fora. Se não quiser confiar no `.exe` pronto,
+gere o seu pelos passos acima.
 
-```bash
-gh attestation verify LOLauto.exe -R paturilabs/league-webview
-```
+Para conferir se o download veio inteiro, compare o resultado de
+`Get-FileHash LOLauto.exe` com o `LOLauto.exe.sha256` da release.
