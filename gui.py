@@ -59,7 +59,8 @@ class Controle:
 
     def conta(self):
         with self.trava:
-            if time.monotonic() - self._lida < 2:
+            # Durante a compra o cliente esta ocupado: consulta bem menos
+            if time.monotonic() - self._lida < (15 if self.app.compra_campeoes.rodando else 2):
                 return self._conta
             self._lida = time.monotonic()
             try:
@@ -190,6 +191,11 @@ class Controle:
             raise Recusa("Nada para comprar.")
         self.app.compra_campeoes.iniciar(plano)
         self.anotar("ok", "Compra iniciada", f"{len(plano)} campeao(oes)")
+        return {}
+
+    def compra_parar(self):
+        self.app.compra_campeoes.parar()
+        self.anotar("aviso", "Compra interrompida")
         return {}
 
     def essencia(self):
@@ -333,7 +339,7 @@ class Roleta:
             self.parar.wait(0.6)
 
 
-ACOES = ("favorito", "plano", "comprar", "essencia", "nick", "amigos_contar", "amigos_limpar",
+ACOES = ("favorito", "plano", "comprar", "compra_parar", "essencia", "nick", "amigos_contar", "amigos_limpar",
          "np", "ux", "logs_processos", "logs_listar", "logs_limpar",
          "aram_iniciar", "aram_parar", "aram_travar")
 

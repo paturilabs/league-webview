@@ -13,7 +13,8 @@ from lcu import LCUError
 ESPERA_MAX = 60.0          # pausa maxima quando o servidor nao diz quanto esperar
 RETRY_AFTER_MAX = 300.0    # teto de seguranca para o que o servidor pedir
 LIMITES_MAX = 20           # limites seguidos antes de desistir
-_SINAIS = ("429", "too many requests", "rate limit", "rate_limit", "ratelimit")
+# A loja recusa com 500 "Unsuccessful purchase request" quando passa do limite
+_SINAIS = ("unsuccessful purchase", "429", "too many requests", "rate limit", "rate_limit", "ratelimit")
 
 
 def eh_limite(exc):
@@ -76,25 +77,28 @@ class Ritmo:
                 limitado = eh_limite(exc)
                 if limitado and self.seguidos < LIMITES_MAX:
                     espera = self.limite(exc.retry_after)
-                    self._registrar(exc, espera)
+                    self.registrar(exc, espera)
                     if ao_pausar:
                         ao_pausar(espera)
                     self.pausar(espera)
                     continue
                 if exc.status == 500:
                     self.desacelerar()
-                self._registrar(exc, None)
+                self.registrar(exc, None)
                 raise
             self.sucesso()
             return resultado
 
-    def _registrar(self, exc, espera):
-        # Historico local das recusas, para calibrar o ritmo com dados reais
+    def anotar(self, texto):
         try:
             with open(config.caminho_local("ritmo.log"), "a", encoding="utf-8") as f:
-                f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {self.nome} status={exc.status} "
-                        f"retry_after={exc.retry_after} intervalo={self.intervalo:.1f} "
-                        f"espera={'-' if espera is None else f'{espera:.1f}'} "
-                        f"corpo={(exc.corpo or exc.mensagem)[:300]!r}\n")
+                f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {self.nome} {texto}\n")
         except OSError:
             pass
+
+    def registrar(self, exc, espera):
+        # Historico local das recusas, para calibrar o ritmo com dados reais
+        self.anotar(f"status={exc.status} "
+                    f"retry_after={exc.retry_after} intervalo={self.intervalo:.1f} "
+                    f"espera={'-' if espera is None else f'{espera:.1f}'} "
+                    f"corpo={(exc.corpo or exc.mensagem)[:300]!r}")

@@ -1,11 +1,12 @@
 """Rotinas de automacao (compra, loot, nick, amigos, reinicio da interface)."""
 import random
 import threading
+from collections import deque
 import time
 
 import ui
 from lcu import LCU, LCUError, ux_pid
-from ritmo import Ritmo
+from ritmo import Ritmo, eh_limite
 
 BE_CURRENCIES = {"IP", "lol_blue_essence"}
 LOOT_KINDS = {"CURRENCY_champion": "campeao", "CURRENCY_cosmetic": "skin"}
@@ -610,25 +611,39 @@ class CompraCampeoes:
     RECUO_MAX = 60.0
     FALHAS_MAX = 8              # falhas seguidas antes de desistir
     RODADAS_SEM_PROGRESSO = 4   # rodadas sem comprar nada antes de desistir
+    LOTE = 10                   # a cada LOTE compras, um respiro maior
+    PAUSA_LOTE = 30.0
+    DEMORA_ALTA = 2.0           # resposta mais lenta que isso = cliente sobrecarregado
+    ESPERAS_RECUSA = (60, 120, 240, 300, 300)   # recusas seguidas; depois desiste
 
     def __init__(self):
         self.thread = None
+        self._parar = threading.Event()
         self.comprados = 0
         self.total = 0
         self.gasto = 0
         self.erro = None
-        self.ritmo = Ritmo("compra", inicial=2.0, minimo=1.0, maximo=30.0)
+        self.ritmo = Ritmo("compra", inicial=6.0, minimo=5.0, maximo=30.0)
 
     @property
     def rodando(self):
         return self.thread is not None and self.thread.is_alive()
 
+    def parar(self):
+        self._parar.set()
+
     def iniciar(self, plan):
         # Plano fixo tirado no inicio: so esses campeoes sao comprados
         self.plan = list(plan)
         self.comprados, self.total, self.gasto, self.erro = 0, len(self.plan), 0, None
+        self._parar = threading.Event()
         self.thread = threading.Thread(target=self._executar, daemon=True)
         self.thread.start()
+
+    def _pausar(self, segundos):
+        self.ritmo.pausa_ate = time.monotonic() + segundos
+        self._parar.wait(segundos)
+        self.ritmo.pausa_ate = 0.0
 
     def _executar(self):
         try:
@@ -638,11 +653,11 @@ class CompraCampeoes:
             self.erro = _erro(exc)
             return
 
-        falhas = sem_progresso = 0
+        parar = self._parar
+        falhas = recusas = sem_progresso = 0
         anterior = None
-        while True:
-            # A verdade vem da lista real de campeoes possuidos: reconfere a cada
-            # rodada e retenta o que faltou (auto-recuperacao apos rate limit).
+        while not parar.is_set():
+            # A verdade vem da lista real de campeoes possuidos
             try:
                 possuidos = lcu.owned_champion_ids()
             except LCUError as exc:
@@ -650,7 +665,7 @@ class CompraCampeoes:
                 if falhas >= self.FALHAS_MAX:
                     self.erro = _erro(exc)
                     return
-                time.sleep(min(self.RECUO_MAX, 2 ** falhas * (3 if _rate_limited(exc) else 1)))
+                parar.wait(min(self.RECUO_MAX, 2 ** falhas * (3 if _rate_limited(exc) else 1)))
                 continue
 
             pendentes = [(item, priced) for item, priced in self.plan
@@ -668,31 +683,57 @@ class CompraCampeoes:
             anterior = len(pendentes)
 
             enviados = set()
-            for item, priced in pendentes:
+            fila = deque(pendentes)
+            while fila and not parar.is_set():
+                item, priced = fila.popleft()
+                inicio = time.monotonic()
                 try:
-                    self.ritmo.executar(lambda: _comprar(lcu, item, priced))
+                    _comprar(lcu, item, priced)
                 except LCUError as exc:
+                    if eh_limite(exc):
+                        # O servidor fechou a torneira: insistir so trava o cliente
+                        recusas += 1
+                        if recusas > len(self.ESPERAS_RECUSA):
+                            self.ritmo.registrar(exc, None)
+                            self.erro = "o servidor segue recusando compras, tente mais tarde"
+                            return
+                        espera = max(self.ESPERAS_RECUSA[recusas - 1], exc.retry_after or 0)
+                        self.ritmo.limite()
+                        self.ritmo.registrar(exc, espera)
+                        fila.append((item, priced))     # a recusa pode ser so deste: tenta outro
+                        self._pausar(espera)
+                        continue
                     falhas += 1
+                    self.ritmo.registrar(exc, None)
                     if falhas >= self.FALHAS_MAX:
                         self.erro = _erro(exc)
                         return
-                    # O item nao sai do plano: a proxima rodada tenta de novo
-                    time.sleep(min(self.RECUO_MAX, 2 ** falhas))
+                    parar.wait(min(self.RECUO_MAX, 2 ** falhas))
                     continue
 
-                falhas = 0
+                demora = time.monotonic() - inicio
+                falhas = recusas = 0
                 enviados.add(item["itemId"])
                 self.comprados += 1
                 self.gasto += priced[0]
-                self.ritmo.aguardar()
+                self.ritmo.sucesso()
+                self.ritmo.anotar(f"ok demora={demora:.1f}s intervalo={self.ritmo.intervalo:.1f}")
+                if fila:
+                    pausa = self.ritmo.intervalo * random.uniform(1.0, 1.25)
+                    if self.comprados % self.LOTE == 0:
+                        pausa += self.PAUSA_LOTE        # respiro para o cliente
+                    if demora > self.DEMORA_ALTA:
+                        pausa += 5 * demora             # cliente engasgando: alivia
+                    parar.wait(pausa)
 
             self._confirmar(lcu, enviados)
 
     def _confirmar(self, lcu, enviados):
         # A posse demora a atualizar: espera antes de reconferir, para nao
-        # recomprar o que ja foi aceito (gasta limite a toa)
-        for _ in range(10):
-            time.sleep(3)
+        # recomprar o que ja foi aceito
+        for _ in range(6):
+            if self._parar.wait(5):
+                return
             try:
                 if enviados <= lcu.owned_champion_ids():
                     return
